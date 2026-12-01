@@ -187,6 +187,7 @@
 }
 .aicb-plans {
     display: grid;
+    /* stylelint-disable-next-line csstree/validator -- CSS min() is valid; the bundled validator predates it. */
     grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
     gap: 1rem;
 }
@@ -341,6 +342,7 @@
 }
 .aicb-tools {
     display: grid;
+    /* stylelint-disable-next-line csstree/validator -- CSS min() is valid; the bundled validator predates it. */
     grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
     gap: .75rem;
     margin-bottom: 1rem;
@@ -637,6 +639,7 @@
 }
 .aicb-tiles {
     display: grid;
+    /* stylelint-disable-next-line csstree/validator -- CSS min() is valid; the bundled validator predates it. */
     grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
     gap: .6rem;
 }
@@ -698,6 +701,7 @@
     margin: .5rem 0 1rem;
     font-weight: 600;
 }
+
 @media (max-width: 991px) {
     .aicb-hero,
     .aicb-wizard-grid,
@@ -792,6 +796,7 @@
 .aicb-shake {
     animation: aicb-shake .4s;
 }
+
 @keyframes aicb-shake {
     25% {
         transform: translateX(-3px);
@@ -804,6 +809,7 @@
 .aicb-review select.aicb-add-outcome.custom-select,
 .aicb-review select.aicb-add-outcome.form-select {
     width: auto;
+    /* stylelint-disable-next-line csstree/validator -- CSS min() is valid; the bundled validator predates it. */
     max-width: min(100%, 22rem);
 }
 .aicb-tool-mode,

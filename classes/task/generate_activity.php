@@ -76,7 +76,8 @@ class generate_activity extends \core\task\adhoc_task {
             $class = '\\' . $job->component . '\\aicoursebuilder\\generator';
             if (!class_exists($class) || !$class::is_available()) {
                 $job->status = 'blocked';
-                $job->error = 'The plugin has no complete native Course Builder adapter. No generation request or credit charge was made.';
+                $job->error = 'The plugin has no complete native Course Builder adapter. '
+                    . 'No generation request or credit charge was made.';
                 $job->timemodified = time();
                 $DB->update_record('local_aicoursebuilder_job', $job);
                 return;
@@ -86,7 +87,8 @@ class generate_activity extends \core\task\adhoc_task {
             $owner = $DB->get_record('user', ['id' => (int)$program->userid, 'deleted' => 0]);
             if (!$owner || !empty($owner->suspended)) {
                 $job->status = 'blocked';
-                $job->error = 'The teacher who approved this build is unavailable; no generation request or credit charge was made.';
+                $job->error = 'The teacher who approved this build is unavailable; '
+                    . 'no generation request or credit charge was made.';
                 $job->timemodified = time();
                 $DB->update_record('local_aicoursebuilder_job', $job);
                 return;
@@ -163,6 +165,8 @@ class generate_activity extends \core\task\adhoc_task {
                     // Adapters choose their VET or general route from this (Learning Activities did
                     // not receive it, so every course took the VET route).
                     'framework' => (string)($framework->framework ?? ''),
+                    // Pictures and voiceover where the activity offers them (the teacher's choice).
+                    'media' => \local_aicoursebuilder\local\ui::media(json_decode((string)$program->deliveryjson, true) ?: []),
                 ],
                 'lesson' => [
                     'id' => (int)$lesson->id,

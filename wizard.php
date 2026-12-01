@@ -111,7 +111,8 @@ echo html_writer::start_tag('section', ['class' => 'aicb-card aicb-step', 'data-
 echo html_writer::tag('h3', $str('step2'), ['class' => 'aicb-card-title']);
 echo html_writer::tag('p', $str('step2desc'), ['class' => 'aicb-card-lead']);
 echo html_writer::start_div('row');
-echo $field('name', $str('title'), $text('name', ['required' => 'required', 'placeholder' => $str('example_title')]), '', 'col-md-8');
+$titleinput = $text('name', ['required' => 'required', 'placeholder' => $str('example_title')]);
+echo $field('name', $str('title'), $titleinput, '', 'col-md-8');
 echo $field('framework', $str('framework'), html_writer::select(
     ['custom' => $str('framework_custom')],
     'framework',
@@ -263,6 +264,18 @@ foreach (ui::LESSON_TOOLS as $component) {
     );
 }
 echo html_writer::end_div();
+// Pictures and voiceover where an activity offers them, remembered per teacher.
+$mediachecked = get_user_preferences('local_aicoursebuilder_media', '1') !== '0';
+echo html_writer::div(
+    html_writer::div(
+        html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'media', 'value' => 0]) .
+        html_writer::empty_tag('input', ['type' => 'checkbox', 'name' => 'media', 'value' => 1, 'id' => 'id_media',
+            'class' => 'form-check-input'] + ($mediachecked ? ['checked' => 'checked'] : [])) .
+        html_writer::tag('label', $str('media'), ['for' => 'id_media', 'class' => 'form-check-label fw-bold']),
+        'form-check'
+    ) . html_writer::div($str('media_help'), 'form-text'),
+    'aicb-media mt-3'
+);
 echo html_writer::end_tag('section');
 
 // Navigation.

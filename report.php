@@ -60,7 +60,8 @@ foreach ($jobs as $job) {
 $percentage = $counts['total'] > 0 ? (int)floor(($counts['complete'] / $counts['total']) * 100) : 0;
 
 $str = static fn(string $key, $a = null): string => get_string($key, 'local_aicoursebuilder', $a);
-ui::setup_page(new moodle_url('/local/aicoursebuilder/report.php', ['id' => $id]), $str('openprogress'), format_string($program->name));
+$pageurl = new moodle_url('/local/aicoursebuilder/report.php', ['id' => $id]);
+ui::setup_page($pageurl, $str('openprogress'), format_string($program->name));
 $PAGE->navbar->add(format_string($program->name));
 if ($program->status === 'building') {
     header('Refresh: 10; url=' . $PAGE->url->out(false));
@@ -118,7 +119,8 @@ $tile = static function (\stdClass $job) use ($str): string {
             ['class' => 'aicb-tile-link']
         );
     }
-    $error = $job->error ? html_writer::div(s(shorten_text(preg_replace('/^\[[a-z]+\] /', '', (string)$job->error), 220)), 'aicb-tile-error') : '';
+    $errortext = shorten_text(preg_replace('/^\[[a-z]+\] /', '', (string)$job->error), 220);
+    $error = $job->error ? html_writer::div(s($errortext), 'aicb-tile-error') : '';
     if (
         in_array($job->status, ['failed', 'blocked'], true) && $job->cmid
             && $DB->record_exists('course_modules', ['id' => $job->cmid])
@@ -215,7 +217,8 @@ if ($outcomes) {
             if (!in_array($identifier, $lessonoutcomes, true)) {
                 continue;
             }
-            $taught[] = (count($unitcount) > 1 ? $str('unitn', (int)($units[$lesson->unitid]->unitnumber ?? 0)) . ' · ' : '') . $str('lessonn', $lessonpos[$lesson->id]);
+            $unitprefix = count($unitcount) > 1 ? $str('unitn', (int)($units[$lesson->unitid]->unitnumber ?? 0)) . ' · ' : '';
+            $taught[] = $unitprefix . $str('lessonn', $lessonpos[$lesson->id]);
             foreach ($jobsbylesson[$lesson->id] ?? [] as $job) {
                 if ($job->component === 'mod_aiknowledgecheck' && $job->status === 'complete') {
                     $assessed[] = ui::tool_name('mod_aiknowledgecheck') . ' ' . $lessonpos[$lesson->id];
@@ -228,7 +231,10 @@ if ($outcomes) {
             html_writer::tag('td', ($outcome->code ? html_writer::span(s($outcome->code), 'aicb-chip aicb-chip-outcome') : '') .
                 format_string($outcome->outcometext)) .
             html_writer::tag('td', $taught ? $ok . s(implode(', ', $taught)) : html_writer::span($str('notmapped'), 'aicb-muted')) .
-            html_writer::tag('td', $assessed ? $ok . s(implode(', ', $assessed)) : html_writer::span($str('notassessed'), 'aicb-muted'))
+            html_writer::tag(
+                'td',
+                $assessed ? $ok . s(implode(', ', $assessed)) : html_writer::span($str('notassessed'), 'aicb-muted')
+            )
         );
     }
     echo html_writer::tag(

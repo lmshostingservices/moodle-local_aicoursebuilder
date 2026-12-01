@@ -112,7 +112,8 @@ if (!$programs) {
         }
         echo html_writer::start_div('aicb-plan');
         echo html_writer::div(
-            html_writer::tag('h4', format_string($program->name), ['class' => 'aicb-plan-title']) . ui::status_chip($program->status),
+            html_writer::tag('h4', format_string($program->name), ['class' => 'aicb-plan-title'])
+                . ui::status_chip($program->status),
             'aicb-plan-head'
         );
         if ($meta) {

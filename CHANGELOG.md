@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.8 (2026-12-01)
+- New "Pictures and voiceover" choice in the wizard (step 4) and on the review page, on by default and remembered per teacher. When on, Branched Scenario gets pictures and narration, Slide Flow gets a voiceover on each slide, and Learning Activities are read aloud. Safety Hazards and Soft Skills scenes get a voiceover too, where AI voiceover is switched on in their settings. The credit estimate shows the difference before anything is built.
+- Fix: every activity card in AI Course Format showed 5 minutes, so a lesson planned for a 60-minute session showed 25 minutes, and the course total was far too low. Each card now shows the planned time (for example Visual Learning 15 minutes, Knowledge Check 10), so the lessons, the course total and Course Information add up to the time planned. Teachers can still change a card's time.
+- Knowledge Checks built by the builder need Knowledge Check 1.8.1 or later, which saves the right answer and its feedback (earlier versions marked the first option as correct).
+
 ## 1.0.7 (2026-11-12)
 - Fix: when the curriculum had codes (1.1, 2.1 ...), activities were sent only the codes, not the outcome text. Knowledge Checks could come back with general questions for the subject instead of the lesson's outcomes, activity descriptions showed only codes, and Anatomy never matched. Every activity now gets each outcome's code, full text and element.
 - Fix: activities added on the review page are placed in teaching order (teach, practise, apply), with the Knowledge Check last.

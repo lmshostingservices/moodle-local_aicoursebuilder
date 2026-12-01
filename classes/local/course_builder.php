@@ -107,7 +107,10 @@ final class course_builder {
                 'outcometext' => clean_param($outcome['text'] ?? '', PARAM_TEXT),
                 'strand' => clean_param($outcome['strand'] ?? 'General', PARAM_TEXT),
                 'weight' => min(3, max(1, (int)($outcome['weight'] ?? 1))),
-                'tagsjson' => json_encode(self::clean_outcome_tags($outcome['tags'] ?? []), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                'tagsjson' => json_encode(
+                    self::clean_outcome_tags($outcome['tags'] ?? []),
+                    JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+                ),
                 'sortorder' => $index,
             ]);
         }
@@ -174,7 +177,8 @@ final class course_builder {
         $ids = [$job->id];
         if (!in_array($job->component, ['mod_courseinfo', 'mod_learningmapping'], true)) {
             $lesson = $DB->get_record('local_aicoursebuilder_lesson', ['id' => $job->lessonid], 'id, unitid', MUST_EXIST);
-            $first = $DB->get_records('local_aicoursebuilder_lesson', ['unitid' => $lesson->unitid], 'lessonnumber ASC', 'id', 0, 1);
+            $params = ['unitid' => $lesson->unitid];
+            $first = $DB->get_records('local_aicoursebuilder_lesson', $params, 'lessonnumber ASC', 'id', 0, 1);
             $courselevel = $DB->get_records_select(
                 'local_aicoursebuilder_job',
                 'programid = ? AND lessonid = ? AND component IN (?, ?)',
@@ -190,7 +194,7 @@ final class course_builder {
             $DB->update_record('local_aicoursebuilder_job', (object)[
                 'id' => $id, 'status' => 'queued', 'externaljobid' => null, 'error' => null,
                 'resultjson' => null, 'timemodified' => $now,
-                // "Try again" after a price change accepts the price shown in the message.
+                // A retry after a price change accepts the price shown in the message.
                 'approvedcredits' => strpos((string)$current[$id]->error, '[pricechanged]') === 0
                     ? null : $current[$id]->approvedcredits,
             ]);
@@ -310,6 +314,7 @@ final class course_builder {
      * @param int $programid
      * @param int $userid
      * @param array $plan
+     * @param int $parentcategory the category to create the program's category in (0 for the top level)
      * @return void
      */
     public static function approve(int $programid, int $userid, array $plan, int $parentcategory = 0): void {
@@ -343,7 +348,10 @@ final class course_builder {
                 'outcometext' => clean_param($outcome['text'], PARAM_TEXT),
                 'strand' => clean_param($outcome['strand'] ?? 'General', PARAM_TEXT),
                 'weight' => min(3, max(1, (int)($outcome['weight'] ?? 1))),
-                'tagsjson' => json_encode(self::clean_outcome_tags($outcome['tags'] ?? []), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                'tagsjson' => json_encode(
+                    self::clean_outcome_tags($outcome['tags'] ?? []),
+                    JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+                ),
                 'sortorder' => $index,
             ]);
         }
@@ -368,6 +376,7 @@ final class course_builder {
             $outcometext[!empty($outcome['code']) ? (string)$outcome['code'] : (string)$outcome['text']] = (string)$outcome['text'];
         }
         $minutes = self::lesson_minutes(json_decode((string)$program->deliveryjson, true) ?: [], count($plan['lessons']));
+        $media = ui::media(json_decode((string)$program->deliveryjson, true) ?: []);
         $validcomponents = [
             'mod_visuallearning', 'mod_contentcreator', 'mod_productexplainer', 'mod_aiactivities',
             'mod_aiknowledgecheck', 'mod_aisoftskills', 'mod_aibranchedscenario',
@@ -378,9 +387,10 @@ final class course_builder {
             $number = (int)($lesson['number'] ?? 0);
             $unitnumber = self::unit_for_lesson($plan['units'], $number);
             $title = clean_param($lesson['title'] ?? '', PARAM_TEXT);
-            $tools = array_values(array_unique(array_filter($lesson['tools'] ?? [], static function ($component) use ($validcomponents) {
+            $isvalid = static function ($component) use ($validcomponents) {
                 return is_string($component) && in_array($component, $validcomponents, true);
-            })));
+            };
+            $tools = array_values(array_unique(array_filter($lesson['tools'] ?? [], $isvalid)));
             // Teach first, then practise and apply, and close the lesson with the Knowledge Check.
             usort($tools, static function (string $a, string $b): int {
                 $order = array_flip(ui::LESSON_ORDER);
@@ -408,7 +418,7 @@ final class course_builder {
                 $approved = ui::estimate($component, $title, array_values(array_filter(array_map(
                     static fn($key) => $outcometext[(string)$key] ?? '',
                     (array)($lesson['outcomes'] ?? [])
-                ))), $minutes);
+                ))), $minutes, $media);
                 $DB->insert_record('local_aicoursebuilder_job', (object)[
                     'programid' => $programid,
                     'lessonid' => $lessonid,
@@ -442,7 +452,7 @@ final class course_builder {
                     'externaljobid' => null,
                     'status' => 'queued',
                     'attempts' => 0,
-                    'approvedcredits' => ui::estimate($component, (string)$firstlesson->title, []),
+                    'approvedcredits' => ui::estimate($component, (string)$firstlesson->title, [], 0, $media),
                     'error' => null,
                     'resultjson' => null,
                     'timecreated' => $now,
@@ -510,8 +520,9 @@ final class course_builder {
             $framework = $DB->get_record('local_aicoursebuilder_framework', ['programid' => $programid], '*', MUST_EXIST);
             foreach ($lessons as $lesson) {
                 $sectionnumber = $position[$lesson->id];
-                $section = $DB->get_record('course_sections', ['course' => $course->id, 'section' => $sectionnumber], '*', MUST_EXIST);
-                // "Lesson N · title": Course Report and parent reports find lesson sections by this name.
+                $sectionparams = ['course' => $course->id, 'section' => $sectionnumber];
+                $section = $DB->get_record('course_sections', $sectionparams, '*', MUST_EXIST);
+                // Named "Lesson N · title": Course Report and parent reports find lesson sections by this name.
                 $section->name = get_string('lessonsection', 'local_aicoursebuilder', [
                     'number' => $sectionnumber,
                     'title' => $lesson->title,
@@ -551,11 +562,13 @@ final class course_builder {
                         $course,
                         self::module_name((string)$component),
                         $sectionnumber,
-                        get_string('lessonn', 'local_aicoursebuilder', $sectionnumber) . ' — ' . self::tool_label((string)$component),
+                        get_string('lessonn', 'local_aicoursebuilder', $sectionnumber) . ' — '
+                            . self::tool_label((string)$component),
                         $lesson,
                         $programid,
                         $framework
                     );
+                    self::set_card_minutes((int)$course->id, (int)$module->coursemodule, ui::tool_minutes((string)$component));
                     $job = $jobbylessoncomponent[$lesson->id][$component] ?? null;
                     if ($job) {
                         $job->cmid = (int)$module->coursemodule;
@@ -718,7 +731,8 @@ final class course_builder {
                 }
                 if (
                     preg_match(
-                        '/^((?:[A-Z]{2,}[A-Z0-9]*\d[A-Z0-9]*)|(?:LO\s?\d{1,2})|(?:\d{1,2}\.\d{1,2}(?:\.\d{1,2})?))\s*[-–:.)]?\s+(\S.{7,})$/u',
+                        '/^((?:[A-Z]{2,}[A-Z0-9]*\d[A-Z0-9]*)|(?:LO\s?\d{1,2})|(?:\d{1,2}\.\d{1,2}(?:\.\d{1,2})?))'
+                            . '\s*[-–:.)]?\s+(\S.{7,})$/u',
                         $line,
                         $m
                     )
@@ -829,7 +843,10 @@ final class course_builder {
             if ($lesson['outcomes'] || !$outcomes) {
                 continue;
             }
-            $titlewords = array_filter(explode(' ', $norm((string)($lesson['title'] ?? ''))), static fn($w) => \core_text::strlen($w) >= 4);
+            $titlewords = array_filter(
+                explode(' ', $norm((string)($lesson['title'] ?? ''))),
+                static fn($w) => \core_text::strlen($w) >= 4
+            );
             $bestkey = null;
             $bestcount = -1;
             foreach ($outcomes as $outcome) {
@@ -860,7 +877,8 @@ final class course_builder {
         };
         $bykey = [];
         foreach ($outcomes as $outcome) {
-            $bykey[!empty($outcome['code']) ? (string)$outcome['code'] : (string)($outcome['text'] ?? '')] = (string)($outcome['text'] ?? '');
+            $key = !empty($outcome['code']) ? (string)$outcome['code'] : (string)($outcome['text'] ?? '');
+            $bykey[$key] = (string)($outcome['text'] ?? '');
         }
         foreach ($lessons as &$lesson) {
             $title = trim((string)($lesson['title'] ?? ''));
@@ -886,7 +904,8 @@ final class course_builder {
         unset($lesson);
         // A title that lost its first word ("and report emergency situations") is rebuilt from its outcome.
         foreach ($lessons as &$lesson) {
-            $title = trim(preg_replace('/^\s*(unit|course|lesson|module)\s*\d+\s*[·:\-–.]\s*/iu', '', (string)($lesson['title'] ?? '')));
+            $prefix = '/^\s*(unit|course|lesson|module)\s*\d+\s*[·:\-–.]\s*/iu';
+            $title = trim(preg_replace($prefix, '', (string)($lesson['title'] ?? '')));
             $first = (string)strtok($title, ' ');
             if ($title === '' || !preg_match('/^\p{Ll}{2,}[,;:]?$/u', $first)) {
                 continue;
@@ -915,7 +934,8 @@ final class course_builder {
                 $title = trim((string)($unit['title'] ?? ''));
                 $looksbroken = $title === '' || preg_match('/(…|\.\.\.)$/u', $title);
                 foreach ($lessons as $lesson) {
-                    if ($title !== '' && $norm($title) !== '' && strpos($norm((string)$lesson['title']), $norm(rtrim($title, '….'))) === 0) {
+                    $startswith = strpos($norm((string)$lesson['title']), $norm(rtrim($title, '….'))) === 0;
+                    if ($title !== '' && $norm($title) !== '' && $startswith) {
                         $looksbroken = true;
                     }
                 }
@@ -935,7 +955,10 @@ final class course_builder {
             }
         }
         $ccmode = (string)(($delivery['toolModes'] ?? [])['mod_contentcreator'] ?? 'auto');
-        $withcc = array_keys(array_filter($lessons, static fn($l) => in_array('mod_contentcreator', (array)($l['tools'] ?? []), true)));
+        $withcc = array_keys(array_filter(
+            $lessons,
+            static fn($l) => in_array('mod_contentcreator', (array)($l['tools'] ?? []), true)
+        ));
         if ($sample !== '' && $ccmode !== 'always' && count($lessons) > 2 && count($withcc) > count($lessons) / 2) {
             $words = static function (string $text) use ($norm): array {
                 return array_unique(array_filter(explode(' ', $norm($text)), static fn($w) => \core_text::strlen($w) >= 5));
@@ -950,7 +973,8 @@ final class course_builder {
                 $scores[$i] = count(array_intersect_key(array_flip($words($text)), $samplewords));
             }
             arsort($scores);
-            $keep = array_slice(array_keys(array_filter($scores, static fn($v) => $v >= 2)), 0, max(1, (int)ceil(count($lessons) / 3)), false);
+            $strong = array_keys(array_filter($scores, static fn($v) => $v >= 2));
+            $keep = array_slice($strong, 0, max(1, (int)ceil(count($lessons) / 3)), false);
             if (!$keep) {
                 $keep = [array_key_first($scores)];
             }
@@ -980,6 +1004,8 @@ final class course_builder {
      * lesson gets the default teaching, practice and check activities when the plan left them out.
      *
      * @param array $plan
+     * @param array|null $allowed the activity components the teacher chose, or null for all installed ones
+     * @param array|null $modes each component's mode: "always" or "auto" (only where an outcome needs it)
      * @return array
      */
     public static function normalise_plan(array $plan, ?array $allowed = null, ?array $modes = null): array {
@@ -1200,7 +1226,8 @@ final class course_builder {
         // date, from the teacher's schedule, so Course Report and parent reports can tell
         // "on track" from "behind". Self-paced programs have no weekly schedule.
         if ($lesson && !empty($info->completion)) {
-            $delivery = json_decode((string)$DB->get_field('local_aicoursebuilder_program', 'deliveryjson', ['id' => $programid]), true) ?: [];
+            $deliveryjson = (string)$DB->get_field('local_aicoursebuilder_program', 'deliveryjson', ['id' => $programid]);
+            $delivery = json_decode($deliveryjson, true) ?: [];
             if (empty($delivery['selfPaced']) && !empty($course->startdate)) {
                 $perweek = max(1, (int)($delivery['sessionsPerWeek'] ?? 1));
                 $first = (int)$DB->get_field_sql(
@@ -1228,7 +1255,8 @@ final class course_builder {
                 $info->language = $locale;
                 $info->voiceoverenabled = 0;
             } else if ($modulename === 'aiknowledgecheck') {
-                $info->sourcecontext = json_encode(['topics' => $description, 'outcomes' => $outcomes], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+                $source = ['topics' => $description, 'outcomes' => $outcomes];
+                $info->sourcecontext = json_encode($source, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
                 $info->voiceoverenabled = 0;
                 $info->questioncount = 0;
             } else if ($modulename === 'productexplainer') {
@@ -1276,6 +1304,30 @@ final class course_builder {
     }
 
     /**
+     * Shows the planned learner time on the activity's card in AI Course Format, so the course, its lessons
+     * and Course Information add up to the time the teacher planned, instead of the format's 5-minute default.
+     * The teacher can still change it on the card.
+     *
+     * @param int $courseid
+     * @param int $cmid
+     * @param int $minutes
+     * @return void
+     */
+    private static function set_card_minutes(int $courseid, int $cmid, int $minutes): void {
+        global $DB, $USER;
+        if ($minutes < 1 || !$DB->get_manager()->table_exists('format_aicourse_actminutes')) {
+            return;
+        }
+        if ($DB->record_exists('format_aicourse_actminutes', ['cmid' => $cmid])) {
+            return;
+        }
+        $DB->insert_record('format_aicourse_actminutes', (object)[
+            'courseid' => $courseid, 'cmid' => $cmid, 'minutes' => $minutes,
+            'usermodified' => (int)$USER->id, 'timemodified' => time(),
+        ]);
+    }
+
+    /**
      * The framework id the LMS Labs Course Information and Mapping services accept.
      *
      * @param string $framework
@@ -1308,7 +1360,9 @@ final class course_builder {
             return \core_text::strtolower(rtrim(trim($text), '. '));
         };
         $wanted = [];
-        foreach ($DB->get_records('local_aicoursebuilder_lesson', ['unitid' => $unit->id], 'lessonnumber ASC', 'id, outcomesjson') as $lesson) {
+        $params = ['unitid' => $unit->id];
+        $lessons = $DB->get_records('local_aicoursebuilder_lesson', $params, 'lessonnumber ASC', 'id, outcomesjson');
+        foreach ($lessons as $lesson) {
             foreach (json_decode((string)$lesson->outcomesjson, true) ?: [] as $outcome) {
                 $text = is_array($outcome) ? (string)($outcome['text'] ?? '') : (string)$outcome;
                 if (trim($text) !== '') {
@@ -1319,7 +1373,8 @@ final class course_builder {
         $out = [];
         foreach ($DB->get_records('local_aicoursebuilder_outcome', ['programid' => $unit->programid], 'sortorder ASC') as $record) {
             $text = clean_param((string)$record->outcometext, PARAM_TEXT);
-            if (!$wanted || isset($wanted[$norm($text)]) || (!empty($record->code) && isset($wanted[$norm((string)$record->code)]))) {
+            $bycode = !empty($record->code) && isset($wanted[$norm((string)$record->code)]);
+            if (!$wanted || isset($wanted[$norm($text)]) || $bycode) {
                 $out[(int)$record->id] = $text;
             }
         }

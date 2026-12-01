@@ -170,9 +170,11 @@ final class api_client {
         );
         $status = (int)($curl->get_info()['http_code'] ?? 0);
         $decoded = json_decode($response, true);
-        if ($status < 200 || $status >= 300 || !is_array($decoded) || empty($decoded['success']) || !is_array($decoded['plan'] ?? null)) {
+        $valid = is_array($decoded) && !empty($decoded['success']) && is_array($decoded['plan'] ?? null);
+        if ($status < 200 || $status >= 300 || !$valid) {
             $message = is_array($decoded) ? (string)($decoded['error'] ?? '') : '';
-            throw new \moodle_exception('planningfailed', 'local_aicoursebuilder', '', '', $message ?: 'The planning service returned an invalid response.');
+            $detail = $message ?: 'The planning service returned an invalid response.';
+            throw new \moodle_exception('planningfailed', 'local_aicoursebuilder', '', '', $detail);
         }
         return $decoded['plan'];
     }

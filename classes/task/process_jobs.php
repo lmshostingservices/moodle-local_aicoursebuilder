@@ -62,13 +62,16 @@ class process_jobs extends \core\task\scheduled_task {
             $program->status = $hasfailure ? 'failed' : 'complete';
             $program->timemodified = time();
             if ($hasfailure) {
-                $program->error = 'One or more plugin generation jobs failed or were blocked. Review the job-level report before making courses visible.';
+                $program->error = 'One or more plugin generation jobs failed or were blocked. '
+                    . 'Review the job-level report before making courses visible.';
             } else {
                 // A retried build that now succeeds must not keep the old failure warning.
                 $program->error = null;
             }
             $DB->update_record('local_aicoursebuilder_program', $program);
-            $DB->set_field('local_aicoursebuilder_lesson', 'status', $hasfailure ? 'failed' : 'complete', ['programid' => $program->id, 'status' => 'building']);
+            $lessonstatus = $hasfailure ? 'failed' : 'complete';
+            $building = ['programid' => $program->id, 'status' => 'building'];
+            $DB->set_field('local_aicoursebuilder_lesson', 'status', $lessonstatus, $building);
         }
     }
 }

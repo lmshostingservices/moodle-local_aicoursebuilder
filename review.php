@@ -39,12 +39,21 @@ if ($program->status !== 'planned') {
 // Save the teacher's edits (lessons added or removed, outcomes moved, notes) without approving.
 if (optional_param('aicbaction', '', PARAM_ALPHA) === 'save') {
     require_sesskey();
+    // phpcs:disable moodle.Commenting.InlineComment.NotCapital
     $rawplan = required_param('planjson', PARAM_RAW); // pipeline-ignore: PARAM_RAW — JSON is decoded and checked before use.
+    // phpcs:enable moodle.Commenting.InlineComment.NotCapital
     $edited = json_decode($rawplan, true);
     if (!is_array($edited) || empty($edited['outcomes']) || empty($edited['units']) || empty($edited['lessons'])) {
         throw new moodle_exception('invalidplan', 'local_aicoursebuilder');
     }
     \local_aicoursebuilder\local\course_builder::save_draft($id, (int)$USER->id, $edited);
+    // Pictures and voiceover, when the switch was on the page.
+    if (optional_param('mediaswitch', 0, PARAM_BOOL)) {
+        $savedjson = (string)$DB->get_field('local_aicoursebuilder_program', 'deliveryjson', ['id' => $id]);
+        $savedelivery = json_decode($savedjson, true) ?: [];
+        $savedelivery['media'] = (bool)optional_param('media', 0, PARAM_BOOL);
+        $DB->set_field('local_aicoursebuilder_program', 'deliveryjson', json_encode($savedelivery), ['id' => $id]);
+    }
     $anchor = optional_param('anchor', '', PARAM_ALPHANUMEXT);
     redirect(new moodle_url('/local/aicoursebuilder/review.php', ['id' => $id], $anchor !== '' ? $anchor : null));
 }
@@ -56,7 +65,8 @@ $units = array_values($plan['units'] ?? []);
 $lessons = array_values($plan['lessons'] ?? []);
 
 $str = static fn(string $key, $a = null): string => get_string($key, 'local_aicoursebuilder', $a);
-ui::setup_page(new moodle_url('/local/aicoursebuilder/review.php', ['id' => $id]), $str('reviewplan'), format_string($program->name));
+$pageurl = new moodle_url('/local/aicoursebuilder/review.php', ['id' => $id]);
+ui::setup_page($pageurl, $str('reviewplan'), format_string($program->name));
 $PAGE->navbar->add(format_string($program->name));
 $PAGE->requires->js_call_amd('local_aicoursebuilder/review', 'init');
 
@@ -75,17 +85,24 @@ $outcometexts = static function (array $lesson) use ($outcomebykey): array {
 };
 
 // Credit estimates, per lesson tool and per course-level activity.
+$media = ui::media($delivery);
 $minutes = \local_aicoursebuilder\local\course_builder::lesson_minutes($delivery, count($lessons)) ?: 60;
 $prices = [];
 $totals = [];
 foreach ($lessons as $lesson) {
     foreach (ui::LESSON_TOOLS as $component) {
-        $prices[(int)$lesson['number']][$component] = ui::estimate($component, (string)$lesson['title'], $outcometexts($lesson), $minutes);
+        $prices[(int)$lesson['number']][$component] = ui::estimate(
+            $component,
+            (string)$lesson['title'],
+            $outcometexts($lesson),
+            $minutes,
+            $media
+        );
     }
 }
 $courselevel = [];
 foreach (['mod_courseinfo', 'mod_learningmapping'] as $component) {
-    $courselevel[$component] = ui::estimate($component, (string)($units[0]['title'] ?? ''), []);
+    $courselevel[$component] = ui::estimate($component, (string)($units[0]['title'] ?? ''), [], 0, $media);
 }
 
 $hours = round(count($lessons) * $minutes / 60, 1);
@@ -153,6 +170,15 @@ echo html_writer::tag('h3', $str('teachernotes'), ['class' => 'aicb-card-title']
 echo html_writer::tag('p', $str('teachernotesdesc'), ['class' => 'aicb-card-lead']);
 echo html_writer::tag('textarea', s((string)($plan['teacherNotes'] ?? '')), ['class' => 'form-control', 'rows' => 3,
     'data-plan-notes' => 1, 'maxlength' => 2000, 'placeholder' => $str('teachernotesph'), 'aria-label' => $str('teachernotes')]);
+echo html_writer::div(
+    html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'mediaswitch', 'value' => 1]) .
+    html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'media', 'value' => 0]) .
+    html_writer::empty_tag('input', ['type' => 'checkbox', 'name' => 'media', 'value' => 1, 'id' => 'id_media',
+        'class' => 'form-check-input', 'data-aicb-media' => 1] + (ui::media($delivery) ? ['checked' => 'checked'] : [])) .
+    html_writer::tag('label', $str('media'), ['for' => 'id_media', 'class' => 'form-check-label fw-bold']) .
+    html_writer::div($str('media_help'), 'form-text'),
+    'form-check mt-3 aicb-media'
+);
 echo html_writer::end_tag('section');
 
 foreach ($units as $uindex => $unit) {
@@ -279,7 +305,10 @@ foreach ($lessons as $planlesson) {
 }
 $uncovered = 0;
 foreach ($outcomes as $outcome) {
-    $keys = array_filter([clean_param((string)($outcome['code'] ?? ''), PARAM_TEXT), clean_param((string)($outcome['text'] ?? ''), PARAM_TEXT)]);
+    $keys = array_filter([
+        clean_param((string)($outcome['code'] ?? ''), PARAM_TEXT),
+        clean_param((string)($outcome['text'] ?? ''), PARAM_TEXT),
+    ]);
     if (!array_intersect_key($covered, array_flip($keys))) {
         $uncovered++;
     }
@@ -290,7 +319,10 @@ if ($uncovered) {
 echo html_writer::start_tag('ol', ['class' => 'aicb-outcomes']);
 foreach ($outcomes as $index => $outcome) {
     $tags = '';
-    $keys = array_filter([clean_param((string)($outcome['code'] ?? ''), PARAM_TEXT), clean_param((string)($outcome['text'] ?? ''), PARAM_TEXT)]);
+    $keys = array_filter([
+        clean_param((string)($outcome['code'] ?? ''), PARAM_TEXT),
+        clean_param((string)($outcome['text'] ?? ''), PARAM_TEXT),
+    ]);
     if (!array_intersect_key($covered, array_flip($keys))) {
         $tags .= html_writer::span($str('notinanylesson'), 'aicb-chip aicb-chip-attention');
     }
@@ -383,7 +415,8 @@ if ($targets) {
 }
 echo html_writer::tag('p', $str('approvenote'), ['class' => 'aicb-estimate-note']);
 echo html_writer::tag('button', $str('approvebuild'), array_filter(['type' => 'submit',
-    'class' => 'btn btn-primary btn-lg w-100 aicb-btn-main', 'data-aicb' => 'approve', 'disabled' => $targets ? null : 'disabled']));
+    'class' => 'btn btn-primary btn-lg w-100 aicb-btn-main', 'data-aicb' => 'approve',
+    'disabled' => $targets ? null : 'disabled']));
 echo html_writer::tag('button', $str('savechanges'), ['type' => 'button', 'class' => 'btn btn-outline-secondary w-100 mt-2',
     'data-aicb' => 'save']);
 echo html_writer::tag('p', $str('planningnote'), ['class' => 'aicb-estimate-free']);

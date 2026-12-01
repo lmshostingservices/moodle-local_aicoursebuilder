@@ -20,7 +20,6 @@
  * @copyright  2026 LMS-Labs
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-/* global define */
 define([], function() {
     "use strict";
 
@@ -60,7 +59,8 @@ define([], function() {
             "Graduate Certificate", "Graduate Diploma"],
         "Higher education": ["Foundation", "Undergraduate", "Postgraduate", "Doctoral"],
         Workplace: ["Induction", "Entry level", "Experienced practitioner", "Supervisor", "Manager", "Professional development"],
-        "College / further education": ["Foundation", "Level 1", "Level 2", "Level 3", "Level 4", "Level 5", "Access to higher education"],
+        "College / further education": ["Foundation", "Level 1", "Level 2", "Level 3", "Level 4", "Level 5",
+            "Access to higher education"],
         "Professional development (CPD)": ["Introductory", "Intermediate", "Advanced", "Specialist"],
         "Short course": ["Beginner", "Intermediate", "Advanced", "All levels"],
         "Community / general interest": ["Beginner", "Intermediate", "Advanced", "All ages", "Adults", "Seniors"]
@@ -115,6 +115,7 @@ define([], function() {
         fill(document.getElementById("country_options"), countryOptions);
         fill(document.getElementById("sector_options"), sectorOptions);
 
+        // eslint-disable-next-line complexity
         const updateLists = () => {
             const countryName = val("id_country");
             const sectorName = val("id_sector");
@@ -218,10 +219,10 @@ define([], function() {
         const next = form.querySelector('[data-aicb="next"]');
         const submit = form.querySelector('[data-aicb="submit"]');
         const required = {
-            1: ["id_level", "id_subject"],
-            2: ["id_name"],
-            3: [],
-            4: []
+            "1": ["id_level", "id_subject"],
+            "2": ["id_name"],
+            "3": [],
+            "4": []
         };
         const valid = step => {
             let ok = true;

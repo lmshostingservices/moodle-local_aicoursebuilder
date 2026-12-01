@@ -33,7 +33,9 @@ $context = context_system::instance();
 require_sesskey();
 
 $clean = static function (string $name, int $max = 1000): string {
-    $value = required_param($name, PARAM_RAW); // pipeline-ignore: PARAM_RAW — long text is immediately sanitized as PARAM_TEXT and length-bounded.
+    // phpcs:disable moodle.Commenting.InlineComment.NotCapital
+    $value = required_param($name, PARAM_RAW); // pipeline-ignore: PARAM_RAW — cleaned as PARAM_TEXT and length-bounded.
+    // phpcs:enable moodle.Commenting.InlineComment.NotCapital
     return mb_substr(trim(clean_param($value, PARAM_TEXT)), 0, $max);
 };
 $program = [
@@ -88,7 +90,9 @@ if (is_array($upload) && ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR
     }
     $curriculum = mb_substr(trim($curriculum . "\n\n" . $extracted['text']), 0, 50000);
 }
-$sample = optional_param('samplecontent', '', PARAM_RAW); // pipeline-ignore: PARAM_RAW — long text is immediately sanitized as PARAM_TEXT and length-bounded.
+// phpcs:disable moodle.Commenting.InlineComment.NotCapital
+$sample = optional_param('samplecontent', '', PARAM_RAW); // pipeline-ignore: PARAM_RAW — cleaned as PARAM_TEXT and length-bounded.
+// phpcs:enable moodle.Commenting.InlineComment.NotCapital
 $sample = mb_substr(trim(clean_param($sample, PARAM_TEXT)), 0, 50000);
 $sources = [];
 if ($curriculum !== '') {
@@ -110,10 +114,15 @@ $delivery = [
     'totalLearnerHours' => max(0, min(5000, optional_param('totallearnerhours', 0, PARAM_FLOAT))),
 ];
 // Start date (YYYY-MM-DD, the teacher's own day) and course format.
-$startdate = optional_param('startdate', '', PARAM_RAW_TRIMMED); // pipeline-ignore: PARAM_RAW_TRIMMED — matched against a strict date pattern below.
+// phpcs:disable moodle.Commenting.InlineComment.NotCapital
+$startdate = optional_param('startdate', '', PARAM_RAW_TRIMMED); // pipeline-ignore: PARAM_RAW_TRIMMED — strict date pattern below.
+// phpcs:enable moodle.Commenting.InlineComment.NotCapital
 if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $startdate, $m) && checkdate((int)$m[2], (int)$m[3], (int)$m[1])) {
     $delivery['startDate'] = make_timestamp((int)$m[1], (int)$m[2], (int)$m[3]);
 }
+// Pictures and voiceover in the activities that offer them (more credits).
+$delivery['media'] = (bool)optional_param('media', 0, PARAM_BOOL);
+set_user_preference('local_aicoursebuilder_media', $delivery['media'] ? '1' : '0');
 $courseformat = optional_param('courseformat', '', PARAM_PLUGIN);
 if ($courseformat !== '' && in_array($courseformat, \core_plugin_manager::instance()->get_enabled_plugins('format') ?: [], true)) {
     $delivery['courseFormat'] = $courseformat;

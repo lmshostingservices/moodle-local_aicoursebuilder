@@ -42,6 +42,7 @@ class provider implements
      */
     public static function get_metadata(collection $collection): collection {
         $collection->add_user_preference('local_aicoursebuilder_tools', 'privacy:metadata:preference:tools');
+        $collection->add_user_preference('local_aicoursebuilder_media', 'privacy:metadata:preference:media');
         $collection->add_database_table('local_aicoursebuilder_program', [
             'userid' => 'privacy:metadata:userid',
             'name' => 'privacy:metadata:name',
@@ -294,6 +295,15 @@ class provider implements
                 'local_aicoursebuilder_tools',
                 $tools,
                 get_string('privacy:metadata:preference:tools', 'local_aicoursebuilder')
+            );
+        }
+        $media = get_user_preferences('local_aicoursebuilder_media', null, $userid);
+        if ($media !== null) {
+            writer::export_user_preference(
+                'local_aicoursebuilder',
+                'local_aicoursebuilder_media',
+                $media === '0' ? get_string('off', 'local_aicoursebuilder') : get_string('on', 'local_aicoursebuilder'),
+                get_string('privacy:metadata:preference:media', 'local_aicoursebuilder')
             );
         }
     }

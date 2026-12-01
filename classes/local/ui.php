@@ -127,7 +127,8 @@ final class ui {
      */
     public static function require_builder(): void {
         if (!self::can_build()) {
-            throw new \required_capability_exception(\context_system::instance(), 'local/aicoursebuilder:create', 'nopermissions', '');
+            $context = \context_system::instance();
+            throw new \required_capability_exception($context, 'local/aicoursebuilder:create', 'nopermissions', '');
         }
     }
 
@@ -214,15 +215,32 @@ final class ui {
     }
 
     /**
+     * Whether a program builds pictures and voiceover where an activity offers them (on unless switched off).
+     *
+     * @param array $delivery the program's delivery settings
+     * @return bool
+     */
+    public static function media(array $delivery): bool {
+        return !array_key_exists('media', $delivery) || !empty($delivery['media']);
+    }
+
+    /**
      * Credit estimate for one lesson tool, or null when the plugin cannot price it here.
      *
      * @param string $component
      * @param string $lessontitle
      * @param array $outcomes outcome texts
      * @param int $minutes minutes in one session (0 when unknown)
+     * @param bool $media pictures and voiceover where the activity offers them
      * @return int|null
      */
-    public static function estimate(string $component, string $lessontitle, array $outcomes, int $minutes = 0): ?int {
+    public static function estimate(
+        string $component,
+        string $lessontitle,
+        array $outcomes,
+        int $minutes = 0,
+        bool $media = true
+    ): ?int {
         try {
             if (!generator_runtime::component_available($component)) {
                 return null;
@@ -230,6 +248,7 @@ final class ui {
             return generator_runtime::estimate($component, [
                 'lesson' => ['title' => $lessontitle, 'outcomes' => array_values($outcomes), 'minutes' => $minutes],
                 'outcomes' => array_values($outcomes),
+                'program' => ['media' => $media],
             ]);
         } catch (\Throwable $e) {
             return null;

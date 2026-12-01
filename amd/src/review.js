@@ -20,7 +20,6 @@
  * @copyright  2026 LMS-Labs
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-/* global define */
 define([], function() {
     "use strict";
 
@@ -165,6 +164,14 @@ define([], function() {
                 sync();
             });
         });
+        // Pictures and voiceover change the credit estimate: save and show the new prices.
+        const media = form.querySelector("[data-aicb-media]");
+        if (media) {
+            media.addEventListener("change", () => {
+                sync();
+                saveAndReload(plan, "");
+            });
+        }
         const planNotes = form.querySelector("[data-plan-notes]");
         if (planNotes) {
             planNotes.addEventListener("input", () => {

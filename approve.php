@@ -29,7 +29,9 @@ $PAGE->set_url(new moodle_url('/local/aicoursebuilder/approve.php'));
 $PAGE->set_context(context_system::instance());
 require_sesskey();
 $id = required_param('id', PARAM_INT);
-$rawplan = required_param('planjson', PARAM_RAW); // pipeline-ignore: PARAM_RAW — JSON is decoded immediately and structurally validated before use.
+// phpcs:disable moodle.Commenting.InlineComment.NotCapital
+$rawplan = required_param('planjson', PARAM_RAW); // pipeline-ignore: PARAM_RAW — JSON is decoded and validated before use.
+// phpcs:enable moodle.Commenting.InlineComment.NotCapital
 $context = context_system::instance();
 \local_aicoursebuilder\local\ui::require_builder();
 
@@ -39,7 +41,8 @@ $program = $DB->get_record('local_aicoursebuilder_program', ['id' => $id, 'useri
 $parentcategory = optional_param('parentcategory', 0, PARAM_INT);
 if ($parentcategory) {
     if (!array_key_exists($parentcategory, \local_aicoursebuilder\local\ui::target_categories())) {
-        throw new required_capability_exception(context_coursecat::instance($parentcategory), 'moodle/course:create', 'nopermissions', '');
+        $catcontext = context_coursecat::instance($parentcategory);
+        throw new required_capability_exception($catcontext, 'moodle/course:create', 'nopermissions', '');
     }
 } else {
     require_capability('moodle/course:create', $context);
