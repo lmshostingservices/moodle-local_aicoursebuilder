@@ -25,7 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_aicoursebuilder';
-$plugin->version = 2026120100;
+$plugin->version = 2026120900;
 $plugin->requires = 2024042200;
+$plugin->supported = [404, 503];
 $plugin->maturity = MATURITY_STABLE;
-$plugin->release = '1.0.8';
+$plugin->release = '1.0.9';

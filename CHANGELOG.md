@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.9 (2026-12-09)
+- Privacy: the plugin now tells Moodle's privacy tools what it sends to the LMS Labs AI service when a teacher plans a course (the curriculum, the course details and the learner description). Nothing that identifies the teacher or learners is sent.
+- Declares the supported Moodle versions (4.4 to 5.3).
+- Nothing to do after upgrading.
+
 ## 1.0.8 (2026-12-01)
 - New "Pictures and voiceover" choice in the wizard (step 4) and on the review page, on by default and remembered per teacher. When on, Branched Scenario gets pictures and narration, Slide Flow gets a voiceover on each slide, and Learning Activities are read aloud. Safety Hazards and Soft Skills scenes get a voiceover too, where AI voiceover is switched on in their settings. The credit estimate shows the difference before anything is built.
 - Fix: every activity card in AI Course Format showed 5 minutes, so a lesson planned for a 60-minute session showed 25 minutes, and the course total was far too low. Each card now shows the planned time (for example Visual Learning 15 minutes, Knowledge Check 10), so the lessons, the course total and Course Information add up to the time planned. Teachers can still change a card's time.

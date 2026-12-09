@@ -101,6 +101,11 @@ class provider implements
             'timecreated' => 'privacy:metadata:timecreated',
             'timemodified' => 'privacy:metadata:timemodified',
         ], 'privacy:metadata:jobs');
+        $collection->add_external_location_link('lmslabs', [
+            'curriculum' => 'privacy:metadata:lmslabs:curriculum',
+            'framework' => 'privacy:metadata:lmslabs:framework',
+            'learnerprofile' => 'privacy:metadata:lmslabs:learnerprofile',
+        ], 'privacy:metadata:lmslabs');
         return $collection;
     }
 
